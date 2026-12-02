@@ -19,6 +19,10 @@ satu tugas, dan dilengkapi komentar `#Hashtag` serta analogi PHP/JavaScript.
 | 10 | Fitur Struk & Riwayat (Bagian 3): Tab ke-3 **Riwayat** di menu bawah + ringkasan omzet & buka ulang struk | ✅ Selesai |
 | 11 | Fitur Cetak Universal (Bagian 1): Paket `pdf` + `printing` & `StrukPdfService` (kertas gulung 80mm) | ✅ Selesai |
 | 12 | Fitur Cetak Universal (Bagian 2): Tombol **Cetak** & **Bagikan/Unduh PDF** di `StrukDialog` + dokumentasi | ✅ Selesai |
+| 13 | Fitur Lanjutan 1 — Pencarian Produk Instan di Kasir (`RxString` + `Worker ever` + `Obx`) | ✅ Selesai |
+| 14 | Fitur Lanjutan 2 — Tombol Uang Cepat di Kasir (Uang Pas, 20rb, 50rb, 100rb) | ⏳ Belum |
+| 15 | Fitur Lanjutan 3 — Peringatan Stok Menipis (`stokMinimum` + migrasi JSON aman) | ⏳ Belum |
+| 16 | Fitur Lanjutan 4 — Unit Test untuk Service & State Management | ⏳ Belum |
 
 ## Struktur Folder
 
@@ -56,6 +60,7 @@ lib/
     ├── ringkasan_riwayat_banner.dart # kartu ringkasan total nota & total omzet
     ├── produk_tile.dart              # kartu satu produk beserta tombol ubah & hapus
     ├── produk_form_dialog.dart       # modal form input tambah / ubah barang
+    ├── kolom_cari_produk.dart        # kotak pencarian barang real-time (GetX + Worker ever)
     ├── keranjang_panel.dart          # panel keranjang, diskon, uang bayar, & kembalian
     └── struk_dialog.dart             # modal nota/struk + salin teks, PDF/share, & cetak
 ```
@@ -91,7 +96,7 @@ lib/
 | `lib/cubit/produk_cubit.dart` | Controller Cubit untuk memuat, menambah, mengubah, menghapus, mengurangi stok transaksi, dan mereset data contoh. |
 | `lib/cubit/riwayat_state.dart` | State immutable daftar transaksi beserta perhitungan `totalOmzet`. |
 | `lib/cubit/riwayat_cubit.dart` | Controller Cubit untuk memuat, mencatat transaksi baru, dan menghapus seluruh riwayat. |
-| `lib/getx/kasir_controller.dart` | Controller reaktif GetX (`.obs`) untuk keranjang belanja, diskon `%`, uang pembeli, total tagihan, dan kembalian. |
+| `lib/getx/kasir_controller.dart` | Controller reaktif GetX (`.obs`) untuk pencarian katalog (`kataKunci`), keranjang belanja, diskon `%`, uang pembeli, total tagihan, dan kembalian. |
 
 ### Halaman & Komponen UI (`lib/screens/` & `lib/widgets/`)
 
@@ -105,6 +110,7 @@ lib/
 | `lib/widgets/ringkasan_riwayat_banner.dart` | Banner ringkasan jumlah nota, total omzet Rupiah, dan tombol bersihkan riwayat. |
 | `lib/widgets/produk_tile.dart` | Komponen satu baris produk lengkap dengan chip sisa stok serta tombol ubah dan hapus. |
 | `lib/widgets/produk_form_dialog.dart` | Modal form input validasi untuk menambah barang baru atau mengubah barang lama. |
+| `lib/widgets/kolom_cari_produk.dart` | Kotak pencarian *sticky* dengan tombol silang reaktif (`Obx`) dan sinkronisasi dua arah (`ever`). |
 | `lib/widgets/keranjang_panel.dart` | Panel daftar keranjang, input diskon & uang tunai, perhitungan kembalian real-time (`Obx`), dan tombol bayar. |
 | `lib/widgets/struk_dialog.dart` | Jendela modal nota/struk belanja dengan opsi **Salin Teks**, **PDF / Share**, dan **Cetak** universal. |
 | `lib/widgets/placeholder_view.dart` | Komponen informasi saat halaman belum memiliki data barang. |

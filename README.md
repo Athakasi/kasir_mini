@@ -9,6 +9,7 @@ Aplikasi latihan Flutter (**Android & Web**) yang menggabungkan **Cubit (`flutte
    - Tambah, ubah, dan hapus barang lengkap dengan validasi form.
    - Tombol **Reset Data Contoh** di pojok kanan atas untuk mengembalikan 10 produk awal kapan saja.
 2. **Tab Kasir (GetX Reaktif `.obs` + `Obx`)**
+   - **Pencarian produk instan (*sticky search bar*)**: ketik sebagian nama barang, katalog langsung tersaring tanpa me-render ulang panel keranjang.
    - Ketuk produk untuk memasukkan ke keranjang (dilengkapi lencana jumlah item langsung di tab bawah).
    - Atur `qty`, persentase diskon (`%`), dan nominal uang pembeli — subtotal, potongan diskon, total bayar, serta kembalian otomatis dihitung seketika.
    - Selesai bayar langsung memunculkan **pop-up Struk Belanja** dengan 3 opsi ekspor universal: **Salin Teks**, **PDF / Share** (`Printing.sharePdf`), dan **Cetak** (`Printing.layoutPdf` ukuran kertas struk 80mm).

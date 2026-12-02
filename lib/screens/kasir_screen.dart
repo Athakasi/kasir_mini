@@ -9,15 +9,16 @@ import '../cubit/riwayat_cubit.dart';
 import '../getx/kasir_controller.dart';
 import '../models/produk.dart';
 import '../widgets/keranjang_panel.dart';
+import '../widgets/kolom_cari_produk.dart';
 import '../widgets/placeholder_view.dart';
 import '../widgets/struk_dialog.dart';
 
-/// #HalamanKasir — Tempat memilih barang dan menghitung pembayaran secara reaktif.
+/// #HalamanKasir — Tempat mencari barang, memilih item, dan menghitung pembayaran.
 ///
 /// Di halaman ini Anda bisa melihat **Cubit dan GetX bekerja sama**:
-/// 1. Daftar katalog barang diambil dari **`ProdukCubit`** (`BlocConsumer`).
-/// 2. Keranjang belanja, qty, diskon, total, dan kembalian dihitung instan oleh
-///    **`KasirController` (GetX)** memakai `.obs` + `Obx`.
+/// 1. Daftar katalog utama diambil dari **`ProdukCubit`** (`BlocConsumer`).
+/// 2. Pencarian instan (`kataKunci`), keranjang belanja, diskon, total, dan kembalian
+///    dikelola secara reaktif oleh **`KasirController` (GetX)** memakai `.obs` + `Obx`.
 class KasirScreen extends StatelessWidget {
   const KasirScreen({super.key});
 
@@ -69,12 +70,9 @@ class KasirScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // #AmbilControllerGetX — `Get.find` mengambil instance `KasirController` yang
-    // sudah dipasang lewat `Get.put` di `app.dart` (mirip `app(KasirController::class)` di Laravel).
     final kasir = Get.find<KasirController>();
 
     return BlocConsumer<ProdukCubit, ProdukState>(
-      // #SinkronOtomatis — Jika barang di tab Stok diubah/dihapus, sesuaikan isi keranjang.
       listener: (_, state) => kasir.sinkronkanDenganStok(state.daftarProduk),
       builder: (context, state) {
         if (state.daftarProduk.isEmpty) {
@@ -85,9 +83,8 @@ class KasirScreen extends StatelessWidget {
           );
         }
 
-        // #TataLetakResponsif — `LayoutBuilder` mengecek lebar layar:
-        // Di Web / Tablet (>= 800px) tampil 2 kolom berdampingan (katalog kiri, keranjang kanan).
-        // Di HP Android (< 800px) tampil 1 kolom memanjang ke bawah agar nyaman digulir.
+        // #TataLetakResponsif — Di Web lebar (>= 900px) tampil 2 kolom berdampingan;
+        // di HP Android (< 900px) tampil 1 kolom dengan kotak cari tetap diam (sticky) di atas.
         return LayoutBuilder(
           builder: (context, ukuran) {
             final layarLebar = ukuran.maxWidth >= 900;
@@ -98,13 +95,37 @@ class KasirScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     flex: 3,
-                    child: ListView(
-                      padding: const EdgeInsets.all(12),
-                      children: _daftarKartuKatalog(
-                        context,
-                        kasir,
-                        state.daftarProduk,
-                      ),
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+                          child: KolomCariProduk(controller: kasir),
+                        ),
+                        Expanded(
+                          // #FilterReaktifLebar — Hanya daftar katalog ini yang digambar ulang
+                          // saat kasir mengetik di kotak pencarian!
+                          child: Obx(() {
+                            final hasil = kasir.saringProduk(
+                              state.daftarProduk,
+                            );
+                            if (hasil.isEmpty) {
+                              return _HasilCariKosong(
+                                kataKunci: kasir.kataKunci.value.trim(),
+                                onReset: kasir.bersihkanPencarian,
+                              );
+                            }
+                            return ListView(
+                              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                              children: _isiKatalogTersaring(
+                                context,
+                                kasir,
+                                hasil,
+                                state.daftarProduk.length,
+                              ),
+                            );
+                          }),
+                        ),
+                      ],
                     ),
                   ),
                   Expanded(
@@ -121,23 +142,46 @@ class KasirScreen extends StatelessWidget {
               );
             }
 
-            return ListView(
-              padding: const EdgeInsets.only(top: 8, bottom: 24),
+            return Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Column(
-                    children: _daftarKartuKatalog(
-                      context,
-                      kasir,
-                      state.daftarProduk,
-                    ),
-                  ),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+                  child: KolomCariProduk(controller: kasir),
                 ),
-                KeranjangPanel(
-                  controller: kasir,
-                  onSelesaiTransaksi: () =>
-                      _selesaikanTransaksi(context, kasir),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.only(top: 4, bottom: 24),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        // #FilterReaktifMobile — `Obx` hanya membungkus katalog,
+                        // sehingga `KeranjangPanel` di bawahnya tidak ikut dirender ulang.
+                        child: Obx(() {
+                          final hasil = kasir.saringProduk(state.daftarProduk);
+                          if (hasil.isEmpty) {
+                            return _HasilCariKosong(
+                              kataKunci: kasir.kataKunci.value.trim(),
+                              onReset: kasir.bersihkanPencarian,
+                            );
+                          }
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: _isiKatalogTersaring(
+                              context,
+                              kasir,
+                              hasil,
+                              state.daftarProduk.length,
+                            ),
+                          );
+                        }),
+                      ),
+                      KeranjangPanel(
+                        controller: kasir,
+                        onSelesaiTransaksi: () =>
+                            _selesaikanTransaksi(context, kasir),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             );
@@ -147,52 +191,107 @@ class KasirScreen extends StatelessWidget {
     );
   }
 
-  /// #DaftarKatalog — Mengubah list `Produk` menjadi deretan kartu yang siap diketuk kasir.
-  List<Widget> _daftarKartuKatalog(
+  /// #DaftarKatalog — Menyusun keterangan jumlah hasil (jika sedang mencari) + deretan kartu barang.
+  List<Widget> _isiKatalogTersaring(
     BuildContext context,
     KasirController kasir,
-    List<Produk> daftar,
+    List<Produk> hasil,
+    int totalSemua,
   ) {
     final theme = Theme.of(context);
+    final sedangMencari = kasir.kataKunci.value.trim().isNotEmpty;
 
-    return daftar.map((produk) {
-      final habis = produk.stok <= 0;
-
-      return Card(
-        elevation: 0,
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        child: ListTile(
-          enabled: !habis,
-          onTap: habis ? null : () => _pilihBarang(context, kasir, produk),
-          leading: CircleAvatar(
-            backgroundColor: theme.colorScheme.secondaryContainer,
-            child: const Icon(Icons.add_shopping_cart),
+    return [
+      if (sedangMencari)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+          child: Text(
+            'Menampilkan ${hasil.length} dari $totalSemua barang',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
           ),
-          title: Text(
-            produk.nama,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          subtitle: Text(
-            '${FormatRupiah.dari(produk.harga)} • Stok: ${produk.stok}',
-          ),
-          // #LencanaQty — Hanya lencana kecil ini yang dibungkus `Obx` agar hemat render.
-          trailing: Obx(() {
-            final qty = kasir.qtyProduk(produk.id);
-            if (qty == 0) {
-              return Icon(
-                habis ? Icons.block : Icons.add_circle_outline,
-                color: habis
-                    ? theme.colorScheme.outline
-                    : theme.colorScheme.primary,
-              );
-            }
-            return Badge(
-              label: Text('$qty dipilih'),
-              backgroundColor: theme.colorScheme.primary,
-            );
-          }),
         ),
-      );
-    }).toList();
+      ...hasil.map((produk) {
+        final habis = produk.stok <= 0;
+
+        return Card(
+          elevation: 0,
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          child: ListTile(
+            enabled: !habis,
+            onTap: habis ? null : () => _pilihBarang(context, kasir, produk),
+            leading: CircleAvatar(
+              backgroundColor: theme.colorScheme.secondaryContainer,
+              child: const Icon(Icons.add_shopping_cart),
+            ),
+            title: Text(
+              produk.nama,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              '${FormatRupiah.dari(produk.harga)} • Stok: ${produk.stok}',
+            ),
+            trailing: Obx(() {
+              final qty = kasir.qtyProduk(produk.id);
+              if (qty == 0) {
+                return Icon(
+                  habis ? Icons.block : Icons.add_circle_outline,
+                  color: habis
+                      ? theme.colorScheme.outline
+                      : theme.colorScheme.primary,
+                );
+              }
+              return Badge(
+                label: Text('$qty dipilih'),
+                backgroundColor: theme.colorScheme.primary,
+              );
+            }),
+          ),
+        );
+      }),
+    ];
+  }
+}
+
+/// #HasilCariKosong — Info ramah saat kata kunci tidak cocok dengan barang mana pun.
+class _HasilCariKosong extends StatelessWidget {
+  const _HasilCariKosong({
+    required this.kataKunci,
+    required this.onReset,
+  });
+
+  final String kataKunci;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.search_off_rounded,
+            size: 44,
+            color: theme.colorScheme.outline,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Barang "$kataKunci" tidak ditemukan',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleSmall,
+          ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: onReset,
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('Tampilkan Semua'),
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -9,13 +9,18 @@ import '../models/produk.dart';
 /// - Di **Cubit**, kita mengumpulkan semua data dalam 1 class `ProdukState`, lalu
 ///   memanggil `emit(...)` setiap ada perubahan.
 /// - Di **GetX**, kita cukup menempelkan `.obs` (observable) pada variabel.
-///   Mirip `ref([])` / `ref(0)` di Vue 3 atau Signals di SolidJS: begitu nilai
+///   Mirip `ref([])` / `ref('')` di Vue 3 atau Signals di SolidJS: begitu nilai
 ///   variabel `.obs` berubah, hanya widget `Obx(...)` yang membaca variabel itu
 ///   yang otomatis digambar ulang!
 class KasirController extends GetxController {
   /// #DaftarKeranjang — List reaktif berisi barang yang sedang dibeli pembeli.
   /// Mirip `const keranjang = ref([])` di Vue 3.
   final RxList<ItemKeranjang> keranjang = <ItemKeranjang>[].obs;
+
+  /// #KataKunciCari — Teks pencarian katalog di halaman Kasir.
+  /// Mirip `const kataKunci = ref('')` di Vue 3: setiap ketikan huruf langsung
+  /// memicu penyaringan ulang hanya pada daftar katalog yang membacanya.
+  final RxString kataKunci = ''.obs;
 
   /// #DiskonPersen — Persentase diskon transaksi (0 sampai 100).
   final RxInt diskonPersen = 0.obs;
@@ -40,6 +45,31 @@ class KasirController extends GetxController {
 
   /// #SiapBayar — Transaksi boleh diselesaikan jika keranjang terisi dan uang cukup.
   bool get bisaBayar => keranjang.isNotEmpty && selisihBayar >= 0;
+
+  /// #AturKataKunci — Menyimpan teks ketikan pencarian dari kotak input.
+  void aturKataKunci(String teks) {
+    kataKunci.value = teks;
+  }
+
+  /// #BersihkanCari — Mengosongkan kata kunci agar seluruh produk tampil kembali.
+  void bersihkanPencarian() {
+    kataKunci.value = '';
+  }
+
+  /// #SaringProduk — Menyaring daftar produk tanpa membedakan huruf besar/kecil.
+  /// Mirip `daftar.filter(p => p.nama.toLowerCase().includes(kueri))` di JavaScript
+  /// atau `stripos($produk->nama, $kueri) !== false` di PHP.
+  ///
+  /// Penting: `kataKunci.value` dibaca di baris pertama agar `Obx` selalu
+  /// mendaftarkan variabel ini sebagai pemicu gambar ulang.
+  List<Produk> saringProduk(List<Produk> daftar) {
+    final kueri = kataKunci.value.trim().toLowerCase();
+    if (kueri.isEmpty) return daftar;
+
+    return daftar
+        .where((produk) => produk.nama.toLowerCase().contains(kueri))
+        .toList();
+  }
 
   /// #JumlahDiKeranjang — Mengecek berapa `qty` suatu produk yang sudah masuk keranjang.
   int qtyProduk(String produkId) {
@@ -111,9 +141,10 @@ class KasirController extends GetxController {
     keranjang.assignAll(hasil);
   }
 
-  /// #ResetTransaksi — Mengosongkan keranjang, diskon, dan uang bayar untuk pembeli berikutnya.
+  /// #ResetTransaksi — Mengosongkan keranjang, pencarian, diskon, dan uang bayar.
   void kosongkanTransaksi() {
     keranjang.clear();
+    kataKunci.value = '';
     diskonPersen.value = 0;
     uangBayar.value = 0;
   }
